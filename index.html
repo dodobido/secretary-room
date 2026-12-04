@@ -1047,6 +1047,89 @@
   @media (prefers-reduced-motion:reduce){
     *{ animation:none !important; transition:none !important; }
   }
+
+  /* ---------- 채널 작업창 ---------- */
+  .ch-stats{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:8px;
+    margin-bottom:14px;
+  }
+  .ch-stat{
+    background:var(--card-soft);
+    border:1px solid var(--card-line);
+    border-radius:14px;
+    padding:10px 6px;
+    text-align:center;
+    box-shadow:0 2px 6px rgba(139,69,19,.04);
+  }
+  .ch-stat strong{ display:block; font-size:16px; font-weight:800; color:var(--ink); }
+  .ch-stat span{ font-size:11px; font-weight:600; color:var(--ink-soft); }
+  .ch-grid{
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:12px;
+  }
+  @media (max-width:420px){
+    .ch-grid{ grid-template-columns:1fr; }
+  }
+  .ch-card{
+    border-radius:18px;
+    padding:14px;
+    border:1px solid rgba(139,69,19,.10);
+    box-shadow:var(--shadow);
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    min-height:184px;
+    cursor:pointer;
+    transition:transform .14s;
+  }
+  .ch-card:active{ transform:scale(.985); }
+  .ch-card.t-tistory{ background:linear-gradient(180deg,#FDF6E7 0%,#F8ECD3 100%); }
+  .ch-card.t-wordpress{ background:linear-gradient(180deg,#EEF6FD 0%,#E2EFFB 100%); }
+  .ch-card.t-blogger{ background:linear-gradient(180deg,#ECF8F0 0%,#DFF1E5 100%); }
+  .ch-card.t-instagram{ background:linear-gradient(180deg,#FDF0F5 0%,#FAE3EC 100%); }
+  .ch-head{ display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px; }
+  .ch-name{ font-size:14.5px; font-weight:800; color:var(--ink); display:flex; align-items:center; gap:6px; }
+  .ch-badge{
+    font-size:11px; font-weight:700; padding:3px 8px; border-radius:999px;
+    background:rgba(255,255,255,.85); border:1px solid rgba(0,0,0,.06); color:var(--ink);
+  }
+  .ch-owner{ font-size:11.5px; font-weight:600; color:var(--ink-soft); margin-bottom:8px; }
+  .ch-list{ display:flex; flex-direction:column; gap:6px; margin-bottom:12px; flex:1; }
+  .ch-row{
+    background:rgba(255,255,255,.78);
+    border-radius:10px;
+    padding:6px 9px;
+    font-size:12px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:6px;
+  }
+  .ch-row-title{ font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--ink); }
+  .ch-st{ font-size:10px; font-weight:700; padding:2px 6px; border-radius:6px; flex-shrink:0; }
+  .ch-st.done{ background:#DCFCE7; color:#166534; }
+  .ch-st.sched{ background:#FEF3C7; color:#92400E; }
+  .ch-st.draft{ background:#EFE8DD; color:#6E6353; }
+  .ch-btn{
+    width:100%; border:0; border-radius:12px; padding:9px 12px;
+    font-size:12.5px; font-weight:700; color:#fff;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .t-tistory .ch-btn{ background:#A9792B; }
+  .t-wordpress .ch-btn{ background:#2D6FA8; }
+  .t-blogger .ch-btn{ background:#2E7D55; }
+  .t-instagram .ch-btn{ background:#A63A63; }
+  .ch-detail-item{
+    border:1px solid var(--line); background:var(--card-soft);
+    border-radius:14px; padding:11px 12px; margin-bottom:8px;
+  }
+  .ch-detail-top{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
+  .ch-detail-title{ font-size:13.5px; font-weight:700; color:var(--ink); }
+  .ch-detail-meta{ font-size:11.5px; color:var(--ink-soft); margin-bottom:8px; }
+  .ch-detail-actions{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
 </style>
 </head>
 <body>
@@ -1069,6 +1152,7 @@
   <nav class="tabs" id="tabs" role="tablist" aria-label="비서실 탭">
     <button class="tab active" type="button" role="tab" data-tab="office" aria-selected="true"><span class="tab-ic">🏢</span><span>오피스</span></button>
     <button class="tab" type="button" role="tab" data-tab="meeting" aria-selected="false"><span class="tab-ic">💬</span><span>회의실</span></button>
+    <button class="tab" type="button" role="tab" data-tab="channels" aria-selected="false"><span class="tab-ic">📡</span><span>작업창</span></button>
     <button class="tab" type="button" role="tab" data-tab="tasks" aria-selected="false"><span class="tab-ic">📋</span><span>작업실</span></button>
     <button class="tab" type="button" role="tab" data-tab="agents" aria-selected="false"><span class="tab-ic">📊</span><span>비서현황</span></button>
     <button class="tab" type="button" role="tab" data-tab="notes" aria-selected="false"><span class="tab-ic">📝</span><span>메모</span></button>
@@ -1180,7 +1264,66 @@
       </div>
     </section>
 
+    <!-- ================= 채널 작업창 ================= -->
+    <section class="view" id="view-channels" role="tabpanel" aria-label="작업창">
+      <div class="scroll">
+        <div class="section-head">
+          <h2>📡 채널 작업창</h2>
+          <span class="sub" id="channelsSub">4개 채널 한눈에 보기</span>
+          <span class="spacer"></span>
+        </div>
+        <div class="ch-stats">
+          <div class="ch-stat"><strong style="color:var(--green)">4채널</strong><span>가동</span></div>
+          <div class="ch-stat"><strong id="chStatDone">0건</strong><span>오늘 발행</span></div>
+          <div class="ch-stat"><strong style="color:var(--amber)" id="chStatSched">0건</strong><span>예약 대기</span></div>
+          <div class="ch-stat"><strong style="color:var(--ink-soft)" id="chStatDraft">0건</strong><span>임시저장</span></div>
+        </div>
+        <div class="ch-grid" id="channelsGrid"></div>
+      </div>
+    </section>
+
   </main>
+</div>
+
+<!-- ================= 채널 상세 모달 ================= -->
+<div class="overlay" id="channelModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="chModalTitle">
+    <div class="modal-head">
+      <h2 id="chModalTitle">채널 상세</h2>
+      <button class="icon-btn" type="button" data-close aria-label="닫기">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="chModalList"></div>
+      <form id="chItemForm" style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)">
+        <label class="field">
+          <span>새 작업 제목</span>
+          <input id="chNewTitle" type="text" placeholder="예) 연말정산 핵심 정리 포스팅" required maxlength="120">
+        </label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <label class="field">
+            <span>상태</span>
+            <select id="chNewStatus">
+              <option value="예약대기">예약대기</option>
+              <option value="발행완료">발행완료</option>
+              <option value="임시저장">임시저장</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>시간</span>
+            <input id="chNewTime" type="text" placeholder="예) 오늘 19:00" maxlength="40">
+          </label>
+        </div>
+        <label class="field">
+          <span>메모 <em style="font-style:normal;color:#B3A18B;font-weight:600">(선택)</em></span>
+          <input id="chNewNote" type="text" placeholder="참고 사항" maxlength="120">
+        </label>
+        <div class="modal-actions">
+          <button class="btn ghost" type="button" data-close>닫기</button>
+          <button class="btn primary" type="submit">추가하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
 </div>
 
 <!-- ================= 작업 모달 ================= -->
@@ -1371,7 +1514,7 @@
     { kind: "agent", id: "Instinct", x: 45.0, y: 61.5 },
     { kind: "agent", id: "pally", x: 61.0, y: 53.5 }
   ];
-  var TAB_HASH = { office: "office", meeting: "chat", tasks: "tasks", agents: "agents", notes: "notes" };
+  var TAB_HASH = { office: "office", meeting: "chat", channels: "channels", tasks: "tasks", agents: "agents", notes: "notes" };
   var TASK_STATUSES = ["대기", "실행중", "완료"];
   var AGENT_STATUSES = ["대기중", "작업중", "오프라인"];
 
@@ -1922,12 +2065,127 @@
     renderOffice();
     renderRoomTabs();
     renderChat();
+    renderChannels();
     renderTasks();
     renderAgents();
     renderNotes();
     renderSenderPills();
     renderMentionChips();
     renderTabs();
+  }
+
+  var CHANNELS_META = [
+    { id: "tistory", name: "티스토리", emoji: "📰", theme: "t-tistory", owner: "⚡ Instinct 담당" },
+    { id: "wordpress", name: "워드프레스", emoji: "🌐", theme: "t-wordpress", owner: "🥒 피클 담당" },
+    { id: "blogger", name: "구글블로그", emoji: "📝", theme: "t-blogger", owner: "✨ 뮤즈 담당" },
+    { id: "instagram", name: "인스타그램", emoji: "📸", theme: "t-instagram", owner: "🤝 pally 담당" }
+  ];
+  var CH_STORE_KEY = "secretaryRoom.channels.v1";
+  var CH_DEFAULT = {
+    tistory: [
+      { id: "ts1", title: "연말정산 소득공제 핵심 정리", status: "발행완료", time: "오늘 09:30", note: "세금 카테고리" },
+      { id: "ts2", title: "주말 실내 전시 BEST 5", status: "예약대기", time: "오늘 19:00", note: "썸네일 확인" }
+    ],
+    wordpress: [
+      { id: "wp1", title: "세금 기초 TOP 10 · 9편", status: "발행완료", time: "오늘 11:00", note: "wordlab.co.kr" },
+      { id: "wp2", title: "세금 기초 TOP 10 · 10편", status: "임시저장", time: "내일 10:00", note: "표 1개 추가" }
+    ],
+    blogger: [
+      { id: "bg1", title: "AI 비서 활용 업무 자동화", status: "발행완료", time: "오늘 13:20", note: "라벨: AI" },
+      { id: "bg2", title: "생산성 도구 비교 가이드", status: "예약대기", time: "내일 09:00", note: "링크 점검" }
+    ],
+    instagram: [
+      { id: "ig1", title: "카드뉴스 · 3분 루틴 요약", status: "예약대기", time: "오늘 20:00", note: "해시태그 10개" },
+      { id: "ig2", title: "릴스 · 작업실 브이로그", status: "임시저장", time: "모레 18:00", note: "자막 싱크" }
+    ]
+  };
+  var activeChannelModalId = null;
+
+  function loadChannelsData() {
+    try {
+      var raw = localStorage.getItem(CH_STORE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return JSON.parse(JSON.stringify(CH_DEFAULT));
+  }
+
+  function saveChannelsData(obj) {
+    try { localStorage.setItem(CH_STORE_KEY, JSON.stringify(obj)); } catch (e) {}
+  }
+
+  function chStatusClass(st) {
+    if (st === "발행완료") return "done";
+    if (st === "예약대기") return "sched";
+    return "draft";
+  }
+
+  function renderChannels() {
+    var grid = $("#channelsGrid");
+    if (!grid) return;
+    var store = loadChannelsData();
+    var done = 0, sched = 0, draft = 0;
+
+    grid.innerHTML = CHANNELS_META.map(function (ch) {
+      var items = store[ch.id] || [];
+      var cDone = items.filter(function (i) { return i.status === "발행완료"; }).length;
+      var cSched = items.filter(function (i) { return i.status === "예약대기"; }).length;
+      var cDraft = items.filter(function (i) { return i.status === "임시저장"; }).length;
+      done += cDone; sched += cSched; draft += cDraft;
+      var badge = cSched > 0 && cDone === 0 ? ("예약 " + cSched) : (cDone > 0 ? ("발행 " + cDone) : (items.length + "건"));
+      var rows = items.slice(0, 2).map(function (it) {
+        return '<div class="ch-row"><span class="ch-row-title">' + esc(it.title) + '</span>' +
+          '<span class="ch-st ' + chStatusClass(it.status) + '">' + esc(it.status) + '</span></div>';
+      }).join("");
+      if (!rows) rows = '<div class="ch-row"><span class="ch-row-title" style="color:var(--ink-soft)">등록된 작업 없음</span></div>';
+      return '<div class="ch-card ' + ch.theme + '" data-channel="' + ch.id + '">' +
+        '<div>' +
+          '<div class="ch-head"><div class="ch-name"><span>' + ch.emoji + '</span><span>' + esc(ch.name) + '</span></div>' +
+          '<span class="ch-badge">' + esc(badge) + '</span></div>' +
+          '<div class="ch-owner">' + esc(ch.owner) + '</div>' +
+          '<div class="ch-list">' + rows + '</div>' +
+        '</div>' +
+        '<button class="ch-btn" type="button"><span>상세 보기</span><span>→</span></button>' +
+      '</div>';
+    }).join("");
+
+    var elDone = $("#chStatDone"), elSched = $("#chStatSched"), elDraft = $("#chStatDraft");
+    if (elDone) elDone.textContent = done + "건";
+    if (elSched) elSched.textContent = sched + "건";
+    if (elDraft) elDraft.textContent = draft + "건";
+  }
+
+  function openChannelModal(chId) {
+    activeChannelModalId = chId;
+    renderChannelModal();
+    $("#channelModal").hidden = false;
+  }
+
+  function renderChannelModal() {
+    var ch = CHANNELS_META.filter(function (c) { return c.id === activeChannelModalId; })[0];
+    if (!ch) return;
+    $("#chModalTitle").textContent = ch.emoji + " " + ch.name + " · " + ch.owner;
+    var store = loadChannelsData();
+    var items = store[ch.id] || [];
+    var listEl = $("#chModalList");
+    if (!items.length) {
+      listEl.innerHTML = '<p class="note-box">등록된 작업이 없어요. 아래에서 바로 추가해 보세요.</p>';
+      return;
+    }
+    listEl.innerHTML = items.map(function (it) {
+      return '<div class="ch-detail-item">' +
+        '<div class="ch-detail-top"><span class="ch-detail-title">' + esc(it.title) + '</span>' +
+        '<span class="ch-st ' + chStatusClass(it.status) + '">' + esc(it.status) + '</span></div>' +
+        '<div class="ch-detail-meta">' + esc(it.time || "시간 미정") + (it.note ? " · " + esc(it.note) : "") + '</div>' +
+        '<div class="ch-detail-actions">' +
+          '<select class="select-mini" data-ch-status="' + esc(it.id) + '">' +
+            '<option value="예약대기"' + (it.status === "예약대기" ? " selected" : "") + '>예약대기</option>' +
+            '<option value="발행완료"' + (it.status === "발행완료" ? " selected" : "") + '>발행완료</option>' +
+            '<option value="임시저장"' + (it.status === "임시저장" ? " selected" : "") + '>임시저장</option>' +
+          '</select>' +
+          '<button class="btn ghost small" type="button" data-ch-del="' + esc(it.id) + '">삭제</button>' +
+        '</div>' +
+      '</div>';
+    }).join("");
   }
 
   function renderTabs() {
@@ -2391,6 +2649,57 @@
 
     // 작업
     $("#addTaskBtn").addEventListener("click", function () { openTaskModal(null); });
+
+    // 채널 작업창
+    $("#channelsGrid").addEventListener("click", function (e) {
+      var card = e.target.closest(".ch-card[data-channel]");
+      if (!card) return;
+      openChannelModal(card.getAttribute("data-channel"));
+    });
+    $("#chModalList").addEventListener("change", function (e) {
+      var sel = e.target.closest("select[data-ch-status]");
+      if (!sel || !activeChannelModalId) return;
+      var id = sel.getAttribute("data-ch-status");
+      var store = loadChannelsData();
+      store[activeChannelModalId] = (store[activeChannelModalId] || []).map(function (it) {
+        return it.id === id ? Object.assign({}, it, { status: sel.value }) : it;
+      });
+      saveChannelsData(store);
+      renderChannelModal();
+      renderChannels();
+    });
+    $("#chModalList").addEventListener("click", function (e) {
+      var del = e.target.closest("button[data-ch-del]");
+      if (!del || !activeChannelModalId) return;
+      var id = del.getAttribute("data-ch-del");
+      var store = loadChannelsData();
+      store[activeChannelModalId] = (store[activeChannelModalId] || []).filter(function (it) { return it.id !== id; });
+      saveChannelsData(store);
+      renderChannelModal();
+      renderChannels();
+    });
+    $("#chItemForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (!activeChannelModalId) return;
+      var title = $("#chNewTitle").value.trim();
+      if (!title) return;
+      var store = loadChannelsData();
+      var list = store[activeChannelModalId] || [];
+      list.unshift({
+        id: uid(),
+        title: title,
+        status: $("#chNewStatus").value,
+        time: $("#chNewTime").value.trim() || "오늘",
+        note: $("#chNewNote").value.trim()
+      });
+      store[activeChannelModalId] = list;
+      saveChannelsData(store);
+      $("#chNewTitle").value = "";
+      $("#chNewTime").value = "";
+      $("#chNewNote").value = "";
+      renderChannelModal();
+      renderChannels();
+    });
     $("#taskFilters").addEventListener("click", function (e) {
       var btn = e.target.closest(".filter");
       if (!btn) return;
