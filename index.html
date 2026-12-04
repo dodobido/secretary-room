@@ -1273,10 +1273,10 @@
           <span class="spacer"></span>
         </div>
         <div class="ch-stats">
-          <div class="ch-stat"><strong style="color:var(--green)">4채널</strong><span>가동</span></div>
-          <div class="ch-stat"><strong id="chStatDone">0건</strong><span>오늘 발행</span></div>
-          <div class="ch-stat"><strong style="color:var(--amber)" id="chStatSched">0건</strong><span>예약 대기</span></div>
-          <div class="ch-stat"><strong style="color:var(--ink-soft)" id="chStatDraft">0건</strong><span>임시저장</span></div>
+          <div class="ch-stat"><strong style="color:var(--green)">4채널</strong><span>운영 중</span></div>
+          <div class="ch-stat"><strong id="chStatDone">0건</strong><span>완료·발행</span></div>
+          <div class="ch-stat"><strong style="color:var(--amber)" id="chStatSched">0건</strong><span>진행·예약</span></div>
+          <div class="ch-stat"><strong style="color:var(--ink-soft)" id="chStatDraft">0건</strong><span>대기·초안</span></div>
         </div>
         <div class="ch-grid" id="channelsGrid"></div>
       </div>
@@ -1318,9 +1318,9 @@
           <label class="field">
             <span>상태</span>
             <select id="chNewStatus">
-              <option value="예약대기">예약대기</option>
-              <option value="발행완료">발행완료</option>
-              <option value="임시저장">임시저장</option>
+              <option value="대기">대기</option>
+              <option value="실행중">실행중</option>
+              <option value="완료">완료</option>
             </select>
           </label>
           <label class="field">
@@ -2097,24 +2097,13 @@
   ];
   var CH_STORE_KEY = "secretaryRoom.channels.v1";
   var CH_OWNERS_KEY = "secretaryRoom.channelOwners.v1";
-  var CH_DEFAULT = {
-    tistory: [
-      { id: "ts1", title: "연말정산 소득공제 핵심 정리", status: "발행완료", time: "오늘 09:30", note: "세금 카테고리" },
-      { id: "ts2", title: "주말 실내 전시 BEST 5", status: "예약대기", time: "오늘 19:00", note: "썸네일 확인" }
-    ],
-    wordpress: [
-      { id: "wp1", title: "세금 기초 TOP 10 · 9편", status: "발행완료", time: "오늘 11:00", note: "wordlab.co.kr" },
-      { id: "wp2", title: "세금 기초 TOP 10 · 10편", status: "임시저장", time: "내일 10:00", note: "표 1개 추가" }
-    ],
-    blogger: [
-      { id: "bg1", title: "AI 비서 활용 업무 자동화", status: "발행완료", time: "오늘 13:20", note: "라벨: AI" },
-      { id: "bg2", title: "생산성 도구 비교 가이드", status: "예약대기", time: "내일 09:00", note: "링크 점검" }
-    ],
-    instagram: [
-      { id: "ig1", title: "카드뉴스 · 3분 루틴 요약", status: "예약대기", time: "오늘 20:00", note: "해시태그 10개" },
-      { id: "ig2", title: "릴스 · 작업실 브이로그", status: "임시저장", time: "모레 18:00", note: "자막 싱크" }
-    ]
+  var CH_KEYWORDS = {
+    tistory: ["티스토리", "tistory"],
+    wordpress: ["워드프레스", "워드프래스", "wordpress", "wordlab"],
+    blogger: ["구글블로그", "구글 블로그", "blogger", "블로그스팟", "blogspot"],
+    instagram: ["인스타그램", "인스타", "instagram", "릴스", "카드뉴스"]
   };
+  var CH_DEFAULT = { tistory: [], wordpress: [], blogger: [], instagram: [] };
   var activeChannelModalId = null;
 
   function loadChannelsData() {
@@ -2146,36 +2135,101 @@
     return (owners && owners[ch.id]) ? owners[ch.id] : ch.owner;
   }
 
+  function extractAgentIdFromOwner(ownerText) {
+    var txt = String(ownerText || "");
+    for (var i = 0; i < AGENT_ORDER.length; i++) {
+      if (txt.indexOf(AGENT_ORDER[i]) !== -1) return AGENT_ORDER[i];
+    }
+    return null;
+  }
+
+  function liveAgentForChannel(ch) {
+    var aid = extractAgentIdFromOwner(getChannelOwner(ch));
+    if (!aid || !data || !Array.isArray(data.agents)) return null;
+    for (var i = 0; i < data.agents.length; i++) {
+      if (data.agents[i].id === aid || data.agents[i].name === aid) return data.agents[i];
+    }
+    return null;
+  }
+
+  function matchChannelForTask(t) {
+    var hay = (String(t.title || "") + " " + String(t.detail || "")).toLowerCase();
+    var ids = ["tistory", "wordpress", "blogger", "instagram"];
+    for (var i = 0; i < ids.length; i++) {
+      var kws = CH_KEYWORDS[ids[i]];
+      for (var j = 0; j < kws.length; j++) {
+        if (hay.indexOf(kws[j].toLowerCase()) !== -1) return ids[i];
+      }
+    }
+    return null;
+  }
+
+  function itemsForChannel(chId) {
+    var out = [];
+    if (data && Array.isArray(data.tasks)) {
+      data.tasks.forEach(function (t) {
+        if (matchChannelForTask(t) !== chId) return;
+        var noteParts = [];
+        if (t.assignee) noteParts.push(t.assignee);
+        if (t.detail) noteParts.push(t.detail);
+        out.push({
+          id: t.id,
+          source: "task",
+          title: t.title,
+          status: t.status || "대기",
+          time: fmtTime(t.updated_at || t.created_at) || "방금",
+          note: noteParts.join(" · ")
+        });
+      });
+    }
+    var store = loadChannelsData();
+    var localList = store[chId] || [];
+    localList.forEach(function (it) {
+      out.push(Object.assign({}, it, { source: "local" }));
+    });
+    return out;
+  }
+
   function chStatusClass(st) {
-    if (st === "발행완료") return "done";
-    if (st === "예약대기") return "sched";
+    if (st === "발행완료" || st === "완료") return "done";
+    if (st === "예약대기" || st === "실행중" || st === "작업중") return "sched";
     return "draft";
   }
 
   function renderChannels() {
     var grid = $("#channelsGrid");
     if (!grid) return;
-    var store = loadChannelsData();
     var done = 0, sched = 0, draft = 0;
 
     grid.innerHTML = CHANNELS_META.map(function (ch) {
-      var items = store[ch.id] || [];
-      var cDone = items.filter(function (i) { return i.status === "발행완료"; }).length;
-      var cSched = items.filter(function (i) { return i.status === "예약대기"; }).length;
-      var cDraft = items.filter(function (i) { return i.status === "임시저장"; }).length;
+      var items = itemsForChannel(ch.id);
+      var agent = liveAgentForChannel(ch);
+      var cDone = items.filter(function (i) { return i.status === "발행완료" || i.status === "완료"; }).length;
+      var cSched = items.filter(function (i) { return i.status === "예약대기" || i.status === "실행중"; }).length;
+      var cDraft = items.filter(function (i) { return i.status === "임시저장" || i.status === "대기"; }).length;
       done += cDone; sched += cSched; draft += cDraft;
-      var badge = cSched > 0 && cDone === 0 ? ("예약 " + cSched) : (cDone > 0 ? ("발행 " + cDone) : (items.length + "건"));
-      var rows = items.slice(0, 2).map(function (it) {
+      var badge = (agent && agent.status === "작업중") ? "작업중" : (cSched > 0 ? ("진행 " + cSched) : (cDone > 0 ? ("완료 " + cDone) : (items.length + "건")));
+      var ownerLine = getChannelOwner(ch);
+      if (agent) ownerLine += " · " + agent.status;
+
+      var rowsHtml = "";
+      if (agent && agent.status === "작업중" && agent.current_task) {
+        rowsHtml += '<div class="ch-row"><span class="ch-row-title">' + esc(agent.current_task) + '</span>' +
+          '<span class="ch-st sched">작업중</span></div>';
+      }
+      var maxRows = rowsHtml ? 1 : 2;
+      rowsHtml += items.slice(0, maxRows).map(function (it) {
         return '<div class="ch-row"><span class="ch-row-title">' + esc(it.title) + '</span>' +
           '<span class="ch-st ' + chStatusClass(it.status) + '">' + esc(it.status) + '</span></div>';
       }).join("");
-      if (!rows) rows = '<div class="ch-row"><span class="ch-row-title" style="color:var(--ink-soft)">등록된 작업 없음</span></div>';
+      if (!rowsHtml) rowsHtml = '<div class="ch-row"><span class="ch-row-title" style="color:var(--ink-soft)">등록된 작업 없음</span></div>';
+
       return '<div class="ch-card ' + ch.theme + '" data-channel="' + ch.id + '">' +
         '<div>' +
           '<div class="ch-head"><div class="ch-name"><span>' + ch.emoji + '</span><span>' + esc(ch.name) + '</span></div>' +
           '<span class="ch-badge">' + esc(badge) + '</span></div>' +
-          '<div class="ch-owner">' + esc(getChannelOwner(ch)) + '</div>' +
-          '<div class="ch-list">' + rows + '</div>' +
+          '<div class="ch-owner">' + esc(ownerLine) + '</div>' +
+          '<div class="ch-list">' + rowsHtml + '</div>' +
         '</div>' +
         '<button class="ch-btn" type="button"><span>상세 보기</span><span>→</span></button>' +
       '</div>';
@@ -2212,25 +2266,38 @@
         ownerCustom.value = curOwner;
       }
     }
-    var store = loadChannelsData();
-    var items = store[ch.id] || [];
+    var agent = liveAgentForChannel(ch);
+    var items = itemsForChannel(ch.id);
     var listEl = $("#chModalList");
-    if (!items.length) {
-      listEl.innerHTML = '<p class="note-box">등록된 작업이 없어요. 아래에서 바로 추가해 보세요.</p>';
+    var banner = "";
+    if (agent && agent.status === "작업중" && agent.current_task) {
+      banner = '<div class="ch-detail-item" style="background:rgba(255,244,230,.9);border-color:rgba(178,118,42,.28)">' +
+        '<div class="ch-detail-top"><span class="ch-detail-title">' + esc(agent.emoji + " " + agent.name + " 실시간 작업") + '</span>' +
+        '<span class="ch-st sched">작업중</span></div>' +
+        '<div class="ch-detail-meta">' + esc(agent.current_task) + '</div>' +
+      '</div>';
+    }
+    if (!items.length && !banner) {
+      listEl.innerHTML = '<p class="note-box">등록된 작업이 없어요. 작업실에 [' + esc(ch.name) + '] 태그가 붙은 일이 올라오거나 아래에서 추가하면 자동으로 표시돼요.</p>';
       return;
     }
-    listEl.innerHTML = items.map(function (it) {
+    listEl.innerHTML = banner + items.map(function (it) {
+      var isTask = it.source === "task";
+      var statusOpts = isTask
+        ? ["대기", "실행중", "완료"]
+        : ["예약대기", "발행완료", "임시저장"];
+      var optHtml = statusOpts.map(function (st) {
+        return '<option value="' + st + '"' + (it.status === st ? " selected" : "") + '>' + st + '</option>';
+      }).join("");
       return '<div class="ch-detail-item">' +
-        '<div class="ch-detail-top"><span class="ch-detail-title">' + esc(it.title) + '</span>' +
+        '<div class="ch-detail-top"><span class="ch-detail-title">' + (isTask ? "🤖 " : "") + esc(it.title) + '</span>' +
         '<span class="ch-st ' + chStatusClass(it.status) + '">' + esc(it.status) + '</span></div>' +
         '<div class="ch-detail-meta">' + esc(it.time || "시간 미정") + (it.note ? " · " + esc(it.note) : "") + '</div>' +
         '<div class="ch-detail-actions">' +
-          '<select class="select-mini" data-ch-status="' + esc(it.id) + '">' +
-            '<option value="예약대기"' + (it.status === "예약대기" ? " selected" : "") + '>예약대기</option>' +
-            '<option value="발행완료"' + (it.status === "발행완료" ? " selected" : "") + '>발행완료</option>' +
-            '<option value="임시저장"' + (it.status === "임시저장" ? " selected" : "") + '>임시저장</option>' +
+          '<select class="select-mini" data-ch-status="' + esc(it.id) + '" data-ch-source="' + esc(it.source) + '">' +
+            optHtml +
           '</select>' +
-          '<button class="btn ghost small" type="button" data-ch-del="' + esc(it.id) + '">삭제</button>' +
+          '<button class="btn ghost small" type="button" data-ch-del="' + esc(it.id) + '" data-ch-source="' + esc(it.source) + '">삭제</button>' +
         '</div>' +
       '</div>';
     }).join("");
@@ -2736,6 +2803,13 @@
       var sel = e.target.closest("select[data-ch-status]");
       if (!sel || !activeChannelModalId) return;
       var id = sel.getAttribute("data-ch-status");
+      var src = sel.getAttribute("data-ch-source");
+      if (src === "task") {
+        api.updateTask(id, { status: sel.value }).then(function () { return refresh(false); }).then(function () {
+          renderChannelModal();
+        });
+        return;
+      }
       var store = loadChannelsData();
       store[activeChannelModalId] = (store[activeChannelModalId] || []).map(function (it) {
         return it.id === id ? Object.assign({}, it, { status: sel.value }) : it;
@@ -2748,6 +2822,14 @@
       var del = e.target.closest("button[data-ch-del]");
       if (!del || !activeChannelModalId) return;
       var id = del.getAttribute("data-ch-del");
+      var src = del.getAttribute("data-ch-source");
+      if (src === "task") {
+        if (!confirm("이 작업을 작업실에서 삭제할까요?")) return;
+        api.deleteTask(id).then(function () { return refresh(false); }).then(function () {
+          renderChannelModal();
+        });
+        return;
+      }
       var store = loadChannelsData();
       store[activeChannelModalId] = (store[activeChannelModalId] || []).filter(function (it) { return it.id !== id; });
       saveChannelsData(store);
@@ -2759,22 +2841,24 @@
       if (!activeChannelModalId) return;
       var title = $("#chNewTitle").value.trim();
       if (!title) return;
-      var store = loadChannelsData();
-      var list = store[activeChannelModalId] || [];
-      list.unshift({
-        id: uid(),
-        title: title,
+      var ch = CHANNELS_META.filter(function (c) { return c.id === activeChannelModalId; })[0];
+      var chName = ch ? ch.name : activeChannelModalId;
+      var taggedTitle = title.indexOf(chName) !== -1 ? title : ("[" + chName + "] " + title);
+      var ownerId = ch ? (extractAgentIdFromOwner(getChannelOwner(ch)) || "피클") : "피클";
+      var detailStr = [$("#chNewTime").value.trim(), $("#chNewNote").value.trim()].filter(Boolean).join(" · ");
+      api.addTask({
+        title: taggedTitle,
+        detail: detailStr,
         status: $("#chNewStatus").value,
-        time: $("#chNewTime").value.trim() || "오늘",
-        note: $("#chNewNote").value.trim()
+        assignee: ownerId
+      }).then(function () {
+        $("#chNewTitle").value = "";
+        $("#chNewTime").value = "";
+        $("#chNewNote").value = "";
+        return refresh(false);
+      }).then(function () {
+        renderChannelModal();
       });
-      store[activeChannelModalId] = list;
-      saveChannelsData(store);
-      $("#chNewTitle").value = "";
-      $("#chNewTime").value = "";
-      $("#chNewNote").value = "";
-      renderChannelModal();
-      renderChannels();
     });
     $("#taskFilters").addEventListener("click", function (e) {
       var btn = e.target.closest(".filter");
