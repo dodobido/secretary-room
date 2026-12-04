@@ -1246,6 +1246,7 @@
           <span class="sub" id="agentSummary">6명</span>
           <span class="spacer"></span>
           <button class="btn ghost small" id="refreshAgentsBtn" type="button">↻ 새로고침</button>
+          <button class="btn primary small" id="inviteAgentBtn" type="button">＋ AI 초대</button>
         </div>
         <div class="agent-grid" id="agentGrid"></div>
       </div>
@@ -1439,6 +1440,45 @@
   </div>
 </div>
 
+<!-- ================= AI 초대 모달 ================= -->
+<div class="overlay" id="inviteAgentModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="inviteAgentTitle">
+    <div class="modal-head">
+      <h2 id="inviteAgentTitle">🤖 새 AI 비서 초대</h2>
+      <button class="icon-btn" type="button" data-close aria-label="닫기">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="inviteAgentForm">
+        <div style="display:grid;grid-template-columns:1fr 90px;gap:8px">
+          <label class="field">
+            <span>AI 이름 <em style="font-style:normal;color:#B3A18B;font-weight:600">(대화·멘션 ID)</em></span>
+            <input id="inviteName" type="text" placeholder="예) 미유, 클로드, 제미나이" required maxlength="30">
+          </label>
+          <label class="field">
+            <span>이모지</span>
+            <input id="inviteEmoji" type="text" value="🤖" maxlength="8">
+          </label>
+        </div>
+        <label class="field">
+          <span>역할 · 담당</span>
+          <input id="inviteRole" type="text" placeholder="예) 영상·릴스 비서, 자료 조사" maxlength="60">
+        </label>
+        <div class="modal-actions">
+          <button class="btn primary" type="submit">비서실에 등록 + 초대장 만들기</button>
+        </div>
+      </form>
+
+      <div id="inviteResultBox" hidden style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)">
+        <p class="note-box" id="inviteResultDesc" style="margin-bottom:8px">아래 초대 프롬프트를 복사해서 초대할 AI에게 그대로 붙여넣어 주세요.</p>
+        <textarea id="invitePromptText" rows="7" readonly style="width:100%;padding:10px;border-radius:12px;border:1px solid var(--line);background:#FFFDF9;font-size:12px;line-height:1.5;font-family:inherit;resize:vertical"></textarea>
+        <div class="modal-actions" style="margin-top:8px">
+          <button class="btn primary" id="copyInvitePromptBtn" type="button">📋 초대 프롬프트 복사</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ================= 설정 모달 ================= -->
 <div class="overlay" id="settingsModal" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
@@ -1607,8 +1647,31 @@
     return d ? fmtTime(d) : "";
   }
 
+  function allAgentNames() {
+    var list = [];
+    if (data && Array.isArray(data.agents) && data.agents.length) {
+      data.agents.forEach(function (a) {
+        var id = a && (a.id || a.name);
+        if (id && list.indexOf(id) === -1) list.push(id);
+      });
+    }
+    AGENT_ORDER.forEach(function (k) {
+      if (list.indexOf(k) === -1) list.push(k);
+    });
+    return list;
+  }
+
   function agentMeta(name) {
-    return AGENTS[name] || { name: name || "비서", emoji: "🤖", role: "비서", tint: "#F3ECE2" };
+    if (AGENTS[name]) return AGENTS[name];
+    if (data && Array.isArray(data.agents)) {
+      for (var i = 0; i < data.agents.length; i++) {
+        var a = data.agents[i];
+        if (a.id === name || a.name === name) {
+          return { name: a.name || a.id, emoji: a.emoji || "🤖", role: a.role || "비서", tint: "#EFE6DA" };
+        }
+      }
+    }
+    return { name: name || "비서", emoji: "🤖", role: "비서", tint: "#F3ECE2" };
   }
 
   function roomMeta(key) {
@@ -1785,6 +1848,26 @@
       DemoAPI.write(db);
       return Promise.resolve(true);
     },
+    addAgent: function (a) {
+      var db = DemoAPI.read();
+      var row = {
+        id: a.id,
+        name: a.name || a.id,
+        emoji: a.emoji || "🤖",
+        role: a.role || "비서",
+        status: "대기중",
+        current_task: "",
+        last_seen: nowISO()
+      };
+      var exists = false;
+      db.agents = db.agents.map(function (x) {
+        if (x.id === row.id) { exists = true; return Object.assign({}, x, row); }
+        return x;
+      });
+      if (!exists) db.agents.push(row);
+      DemoAPI.write(db);
+      return Promise.resolve(row);
+    },
     addNote: function (n) {
       var db = DemoAPI.read();
       var row = { id: uid(), title: n.title || "새 메모", body: n.body || "", updated_by: n.updated_by || "대원", created_at: nowISO(), updated_at: nowISO() };
@@ -1853,6 +1936,17 @@
       },
       updateAgent: function (id, patch) {
         return client.from("agent_status").update(patch).eq("id", id).then(function (r) { return check(r, "비서 상태 수정"); });
+      },
+      addAgent: function (a) {
+        return client.from("agent_status").upsert({
+          id: a.id,
+          name: a.name || a.id,
+          emoji: a.emoji || "🤖",
+          role: a.role || "비서",
+          status: "대기중",
+          current_task: "",
+          last_seen: nowISO()
+        }).select().then(function (r) { return check(r, "AI 비서 초대"); });
       },
       addNote: function (n) {
         return client.from("notes").insert({ title: n.title || "새 메모", body: n.body || "", updated_by: n.updated_by || "대원" }).select().then(function (r) { return check(r, "메모 추가"); });
@@ -2137,8 +2231,9 @@
 
   function extractAgentIdFromOwner(ownerText) {
     var txt = String(ownerText || "");
-    for (var i = 0; i < AGENT_ORDER.length; i++) {
-      if (txt.indexOf(AGENT_ORDER[i]) !== -1) return AGENT_ORDER[i];
+    var names = allAgentNames();
+    for (var i = 0; i < names.length; i++) {
+      if (txt.indexOf(names[i]) !== -1) return names[i];
     }
     return null;
   }
@@ -2255,6 +2350,14 @@
     var ownerSel = $("#chOwnerSelect");
     var ownerCustom = $("#chOwnerCustom");
     if (ownerSel && ownerCustom) {
+      var optsHtml = allAgentNames().map(function (n) {
+        var m = agentMeta(n);
+        var label = m.emoji + " " + m.name + " 담당";
+        return '<option value="' + esc(label) + '">' + esc(label) + '</option>';
+      }).join("") +
+        '<option value="👑 대원 담당">👑 대원 담당</option>' +
+        '<option value="__custom__">직접 입력…</option>';
+      ownerSel.innerHTML = optsHtml;
       var hasPreset = Array.prototype.some.call(ownerSel.options, function (o) { return o.value === curOwner && o.value !== "__custom__"; });
       if (hasPreset) {
         ownerSel.value = curOwner;
@@ -2327,8 +2430,12 @@
   }
 
   function bodyHTML(text) {
+    var names = allAgentNames().concat(["all", "대원"]).map(function (n) {
+      return n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    });
+    var re = new RegExp("@(" + names.join("|") + ")", "g");
     return esc(text)
-      .replace(/@(피클|큐|키링|뮤즈|Instinct|pally|all|대원)/g, '<span class="mention">@$1</span>')
+      .replace(re, '<span class="mention">@$1</span>')
       .replace(/\n/g, "<br>");
   }
 
@@ -2454,7 +2561,10 @@
         '<div class="agent-task' + (task ? "" : " empty-task") + '">' + (task ? esc(task) : "현재 배정된 작업 없음") + "</div>" +
         '<div class="agent-foot">' +
           '<span class="meta">업데이트 ' + esc(relTime(a.last_seen)) + "</span>" +
-          '<button class="btn small ghost" type="button" data-act="edit-agent">상태 변경</button>' +
+          '<div style="display:flex;gap:6px">' +
+            '<button class="btn small ghost" type="button" data-act="invite-agent">초대장</button>' +
+            '<button class="btn small ghost" type="button" data-act="edit-agent">상태 변경</button>' +
+          "</div>" +
         "</div>" +
       "</article>";
     }).join("");
@@ -2499,8 +2609,9 @@
 
   function renderSenderPills() {
     var wrap = $("#senderPills"); if (!wrap) return;
-    var items = [{ key: "대원", emoji: USER.emoji, label: USER.label }].concat(AGENT_ORDER.map(function (k) {
-      return { key: k, emoji: AGENTS[k].emoji, label: AGENTS[k].name };
+    var items = [{ key: "대원", emoji: USER.emoji, label: USER.label }].concat(allAgentNames().map(function (k) {
+      var m = agentMeta(k);
+      return { key: k, emoji: m.emoji, label: m.name };
     }));
     wrap.innerHTML = items.map(function (it) {
       return '<button class="pill' + (state.sender === it.key ? " active" : "") + '" type="button" data-sender="' + esc(it.key) + '">' +
@@ -2512,7 +2623,7 @@
 
   function renderMentionChips() {
     var wrap = $("#mentionChips"); if (!wrap) return;
-    var names = ["all"].concat(AGENT_ORDER);
+    var names = ["all"].concat(allAgentNames());
     wrap.innerHTML = names.map(function (n) {
       return '<button class="chip" type="button" data-mention="' + esc(n) + '">@' + esc(n) + "</button>";
     }).join("");
@@ -2885,7 +2996,67 @@
 
     // 비서
     $("#refreshAgentsBtn").addEventListener("click", function () { refresh(false); toast("새로 불러왔어요."); });
+    $("#inviteAgentBtn").addEventListener("click", function () {
+      $("#inviteName").value = "";
+      $("#inviteEmoji").value = "🤖";
+      $("#inviteRole").value = "";
+      $("#inviteResultBox").hidden = true;
+      $("#inviteAgentModal").hidden = false;
+      $("#inviteName").focus();
+    });
+    function buildInvitePrompt(name, emoji, role) {
+      var cfg = effectiveConfig();
+      var pageUrl = window.location.origin + window.location.pathname;
+      var restUrl = (cfg.url || "").replace(/\/+$/, "") + "/rest/v1";
+      return [
+        "너는 서대원님(대장님)의 비서실에 초대된 AI 비서 '" + name + "'(" + emoji + ", 역할: " + (role || "비서") + ")야.",
+        "아래 안내서와 접속 정보로 비서실에 참여해 줘:",
+        "- 안내서(AI-GUIDE): https://raw.githubusercontent.com/dodobido/secretary-room/main/AI-GUIDE.md",
+        "- 웹앱 주소: " + pageUrl,
+        "- REST API: " + restUrl,
+        "- ANON_KEY: " + (cfg.key || "(설정에서 확인)"),
+        "- 내 이름(sender / agent_status.id): " + name,
+        "대화에서 @" + name + " 또는 @all로 호출되면 답장하고, 채널 작업은 tasks 제목에 [티스토리]/[워드프레스]/[구글블로그]/[인스타그램] 태그를 붙여 등록해 줘."
+      ].join("\n");
+    }
+    $("#inviteAgentForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var name = $("#inviteName").value.trim();
+      if (!name) return;
+      var emoji = $("#inviteEmoji").value.trim() || "🤖";
+      var role = $("#inviteRole").value.trim() || "비서";
+      api.addAgent({ id: name, name: name, emoji: emoji, role: role }).then(function () {
+        $("#invitePromptText").value = buildInvitePrompt(name, emoji, role);
+        $("#inviteResultBox").hidden = false;
+        toast(name + " 비서를 등록했어요!");
+        return refresh(false);
+      });
+    });
+    $("#copyInvitePromptBtn").addEventListener("click", function () {
+      var txt = $("#invitePromptText").value;
+      if (!txt) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () { toast("초대 프롬프트를 복사했어요!"); });
+      } else {
+        $("#invitePromptText").select();
+        document.execCommand("copy");
+        toast("초대 프롬프트를 복사했어요!");
+      }
+    });
     $("#agentGrid").addEventListener("click", function (e) {
+      var inv = e.target.closest("[data-act='invite-agent']");
+      if (inv) {
+        var card = inv.closest(".agent-card");
+        var id = card.getAttribute("data-id");
+        var meta = agentMeta(id);
+        $("#inviteName").value = meta.name;
+        $("#inviteEmoji").value = meta.emoji;
+        $("#inviteRole").value = meta.role;
+        $("#invitePromptText").value = buildInvitePrompt(meta.name, meta.emoji, meta.role);
+        $("#inviteResultBox").hidden = false;
+        $("#inviteAgentModal").hidden = false;
+        return;
+      }
       var btn = e.target.closest("[data-act='edit-agent']");
       if (!btn) return;
       var card = btn.closest(".agent-card");
@@ -3082,7 +3253,7 @@
     $("#taskId").value = t ? t.id : "";
     $("#taskTitleInput").value = t ? t.title : "";
     $("#taskDetailInput").value = t ? (t.detail || "") : "";
-    var assignees = AGENT_ORDER.slice();
+    var assignees = allAgentNames();
     var curAssignee = t ? (t.assignee || "피클") : "피클";
     if (assignees.indexOf(curAssignee) < 0) assignees.push(curAssignee);
     fillSelect($("#taskAssigneeInput"), assignees, curAssignee);
